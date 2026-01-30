@@ -6,11 +6,11 @@ using System.Text.Json;
 
 namespace simpleMapperAPI.Pages
 {
-    public class MapModel : PageModel
+    public class ValleyMapModel : PageModel
     {
         private readonly ApplicationDbContext _context;
 
-        public MapModel(ApplicationDbContext context)
+        public ValleyMapModel(ApplicationDbContext context)
         {
             _context = context;
         }
@@ -19,8 +19,11 @@ namespace simpleMapperAPI.Pages
 
         public async Task OnGetAsync()
         {
+            // Increase command timeout to 5 minutes
+            _context.Database.SetCommandTimeout(300);
             // Get all geographic features from database
             var features = await _context.GeographicFeatures
+                .Where(f=> f.Class.ToLower() == "valley")
                 .Select(f => new
                 {
                     f.FeatureName,

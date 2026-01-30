@@ -1,5 +1,5 @@
 @page
-@model simpleMapperAPI.Pages.MapModel
+@model simpleMapperAPI.Pages.ValleyMapModel
 @{
     ViewData["Title"] = "Geographic Features Map";
     Layout = null; // Use null to have full-page map, or keep _Layout for navigation
@@ -108,7 +108,7 @@
         // Initialize map
         const map = new mapboxgl.Map({
             container: 'map',
-            style: 'mapbox://styles/mapbox/dark-v11',
+            style: 'mapbox://styles/mapbox/satellite-streets-v12',
             center: [-98, 38.5], // Center of USA
             zoom: 4
         });
@@ -188,17 +188,21 @@
             checkbox.value = fc;
             checkbox.checked = true;
             checkbox.className = 'stream-checkbox';
-
+            const colorRamp = generateRandomColorRamp(6);
+            const mainColor = colorRamp[3]
             const span = document.createElement('span');
             span.textContent = fc.charAt(0).toUpperCase() + fc.slice(1);
-
+            span2 = document.createElement('span')
+            span2.style.width = "15px"
+            span2.style ="width: 15px; height: 15px; margin:auto; display: inline-block; border: 1px solid gray; vertical-align: middle; border-radius: 2px; background:'" + mainColor +"'"
+            span2.style.backgroundColor = mainColor
+            label.appendChild(span2)
             label.appendChild(checkbox);
             label.appendChild(document.createTextNode(' '));
             label.appendChild(span);
 
             checkboxContainer.appendChild(label);
-            const colorRamp = generateRandomColorRamp(6);
-            const mainColor = colorRamp[3]
+
             console.log(`Color ramp for ${fc}:`, colorRamp);
             map.addSource(`streams-${fc}`, {
                 type: 'geojson',
