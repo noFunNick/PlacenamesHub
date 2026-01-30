@@ -1,0 +1,1 @@
+﻿SELECT * from GeographicFeatures where 1=1

@@ -1,0 +1,20 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Geographic Name Visualizer</h1>
+    <p>Import and visualize geographic placename data.</p>
+
+    <div class="mt-4">
+        <a asp-page="/Map" class="btn btn-primary btn-lg">
+            <i class="bi bi-map"></i> Streams Map
+        </a>
+        <a asp-page="/ValleysMap" class="btn btn-primary btn-lg">
+            <i class="bi bi-map"></i> Valleys Map
+        </a>
+        <a asp-controller="Home" asp-action="ImportData" class="btn btn-secondary btn-lg ms-2">
+            <i class="bi bi-upload"></i> Import Data
+        </a>
+    </div>
+</div>

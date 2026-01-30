@@ -1,0 +1,288 @@
+@page
+@model simpleMapperAPI.Pages.MapModel
+@{
+    ViewData["Title"] = "Geographic Features Map";
+    Layout = null; // Use null to have full-page map, or keep _Layout for navigation
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>@ViewData["Title"]</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+        }
+
+        #info {
+            display: table;
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            margin: 0;
+            padding: 15px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #222;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-width: 250px;
+        }
+
+        #info h4 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        #checkboxes {
+            font-size: 12px;
+        }
+
+        #checkboxes label {
+            display: block;
+            margin: 5px 0;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        #checkboxes input[type="checkbox"] {
+            margin-right: 5px;
+            cursor: pointer;
+        }
+
+        .mapboxgl-popup-content {
+            padding: 10px;
+            max-width: 300px;
+        }
+
+        .mapboxgl-popup-content h3 {
+            margin: 0 0 5px 0;
+            font-size: 16px;
+        }
+
+        .mapboxgl-popup-content p {
+            margin: 3px 0;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h4>US Stream Name Varieties</h4>
+        <div id="checkboxes">
+            
+           
+        </div>
+        <div style="margin-top: 10px; font-size: 11px; color: #666;">
+            <span id="featureCount">0</span> features loaded
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        // Get data from Razor Page Model
+        const features = @Html.Raw(Model.FeaturesJson);
+        
+        console.log('Loaded features:', features.length);
+        document.getElementById('featureCount').textContent = features.length;
+
+        // Mapbox access token - REPLACE WITH YOUR TOKEN
+        mapboxgl.accessToken = 'pk.eyJ1IjoibjRzd2FydHoiLCJhIjoiY2pvZHQ4MXQwMTFzaTNwbjI5cHoyNnd1YiJ9.wd0vkQXaXG0UC05AvmmlUA';
+
+        // Initialize map
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [-98, 38.5], // Center of USA
+            zoom: 4
+        });
+
+        // Group features by type
+        const featuresByType = {};
+        const classTypes = ['Stream', 'Valley']
+        const streamTypes = ['kill', 'arroyo', 'reach', 'trace', 'wash', 'run', 'brook']
+        const valleyTypes = ['hollow', 'coulee', 'gulch', 'canyon', 'notch', 'draw', 'dell']
+        featureClasses = []
+        
+        function getLastWord(str) {
+          // Trim trailing/leading whitespace and split by spaces
+          const words = str.trim().split(' ');
+
+          // Return the last element of the resulting array
+          return words[words.length - 1];
+          // Alternatively, use .pop()
+          // return words.pop();
+        }
+        features.forEach(feature => {
+            const name = feature["FeatureName"].toLowerCase();
+            const secondword = getLastWord(name)
+            const featureType = feature["Class"]
+            //find 2nd word of name
+            if(featureType =='Valley'){
+                if(valleyTypes.includes(secondword) && !featureClasses.includes(secondword)){
+                    featureClasses.push(secondword)
+                }
+            }
+            
+            
+        });
+        function randomInteger(min, max) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+            function generateRandomRgbColor() {
+                const r = randomInteger(0, 255);
+                const g = randomInteger(0, 255);
+                const b = randomInteger(0, 255);
+                return `rgb(${r}, ${g}, ${b})`;
+        }
+        function generateRandomColorRamp(steps) {
+            const startColor = generateRandomRgbColor();
+            const endColor = generateRandomRgbColor();
+
+            // Helper to extract RGB values from a "rgb(r, g, b)" string
+            const extractRgb = colorStr => {
+                const values = colorStr.match(/\d+/g).map(Number);
+                return { r: values[0], g: values[1], b: values[2] };
+            };
+
+            const c1 = extractRgb(startColor);
+            const c2 = extractRgb(endColor);
+            const colorRamp = [];
+
+            for (let i = 0; i < steps; i++) {
+                const factor = i / (steps - 1);
+                const r = Math.round(c1.r + factor * (c2.r - c1.r));
+                const g = Math.round(c1.g + factor * (c2.g - c1.g));
+                const b = Math.round(c1.b + factor * (c2.b - c1.b));
+                colorRamp.push(`rgb(${r}, ${g}, ${b})`);
+            }
+
+            return colorRamp;
+        }
+        // Wait for map to load
+        map.on('load', () => {
+            // Add heatmap layers for each type
+            console.log(featureClasses);
+               featureClasses.forEach(fc => {
+            const label = document.createElement('label');
+            const checkboxContainer = document.getElementById('checkboxes')
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.id = fc;
+            checkbox.value = fc;
+            checkbox.checked = true;
+            checkbox.className = 'stream-checkbox';
+
+            const span = document.createElement('span');
+            span.textContent = fc.charAt(0).toUpperCase() + fc.slice(1);
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(' '));
+            label.appendChild(span);
+
+            checkboxContainer.appendChild(label);
+            const colorRamp = generateRandomColorRamp(6);
+            const mainColor = colorRamp[3]
+            console.log(`Color ramp for ${fc}:`, colorRamp);
+            map.addSource(`streams-${fc}`, {
+                type: 'geojson',
+                data: {
+                    type: 'FeatureCollection',
+                    features: features
+                        .filter(f => f["Class"] === 'Valley' && getLastWord(f["FeatureName"].toLowerCase()) === fc)
+                        .map(f => ({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'Point',
+                                coordinates: [f["Longitude"], f["Latitude"]]
+                            },
+                            properties: f
+                        }))
+                }
+            });
+                map.addLayer({
+                    id: `streams-${fc}-heat`,
+                    type: 'heatmap',
+                    source: `streams-${fc}`,
+                    maxzoom: 15,
+                    paint: {
+                        'heatmap-weight': 1,
+                        'heatmap-intensity': 1,
+                        'heatmap-color': [
+                            'interpolate',
+                            ['linear'],
+                            ['heatmap-density'],
+                            0, 'rgba(0,0,0,0)',
+                            0.2, colorRamp[0],
+                            0.4, colorRamp[2],
+                            0.6, colorRamp[3],
+                            0.8, colorRamp[4],
+                            1, colorRamp[5]
+                        ],
+                        'heatmap-radius': 20,
+                        'heatmap-opacity': 0.8
+                    }
+                });
+                map.addLayer({
+                    id: `streams-${fc}-circle`,
+                    type: 'circle',
+                    source: `streams-${fc}`,
+                    minzoom: 10,
+                    paint: {
+                        'circle-radius': 6,
+                        'circle-color': mainColor,
+                        'circle-stroke-width': 2,
+                        'circle-stroke-color': '#fff',
+                        'circle-opacity': 0.8
+                    }
+                });
+                     // Change cursor on hover
+                map.on('mouseenter', `streams-${fc}-circle`, () => {
+                    map.getCanvas().style.cursor = 'pointer';
+                });
+
+                map.on('mouseleave', `streams-${fc}-circle`, () => {
+                    map.getCanvas().style.cursor = '';
+                });
+                 map.on('click', `streams-${fc}-circle`, (e) => {
+                    const coordinates = e.features[0].geometry.coordinates.slice();
+                    const props = e.features[0].properties;
+
+                    new mapboxgl.Popup()
+                        .setLngLat(coordinates)
+                        .setHTML(`
+                            <h3>${props.FeatureName}</h3>
+                            <p><strong>Type:</strong> ${fc}</p>
+                            <p><strong>Location:</strong> ${props.County}, ${props.State}</p>
+                        `)
+                        .addTo(map);
+                });
+                checkbox.addEventListener('change', (e) => {
+                    const visibility = e.target.checked ? 'visible' : 'none';
+                    map.setLayoutProperty(`streams-${fc}-heat`, 'visibility', visibility);
+                    map.setLayoutProperty(`streams-${fc}-circle`, 'visibility', visibility);
+                });
+        });
+            });
+
+
+
+    </script>
+</body>
+</html>
